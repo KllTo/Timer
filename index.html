@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Break Tap Timer</title>
+<meta name="description" content="A full-screen tap timer for crowd-control break cooldowns in Where Winds Meet duels. Tap when the opponent breaks free and it beeps when their break is back.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1a55">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Break Timer"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" type="image/png" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<style>
+/* Frosted glass over a full-screen gradient. The gradient is the signal: deep blue waiting, bright blue break down, amber may be back, red back. */
+:root{color-scheme:dark;--ink:#fff;--soft:#ffffffeb;--glass:linear-gradient(155deg,#ffffff40,#ffffff14 42%,#ffffff24);--edge:#ffffff5c;--lit:#ffffff9c;--shade:#00103a3d}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html{background:#0b1a55}
+body{margin:0;height:100vh;height:100dvh;color:var(--ink);font:16px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",Roboto,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;gap:12px;padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));transition:color .3s}
+body[data-k=maybe]{--ink:#331400;--soft:#331400e0;--glass:linear-gradient(155deg,#ffffff80,#ffffff30 42%,#ffffff52);--edge:#ffffff96;--lit:#fff;--shade:#5a240038}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}p{margin:0}
+#sky{position:fixed;inset:0;z-index:-1;background:#0b1a55}#sky i{position:absolute;inset:0;opacity:0;transition:opacity .35s}
+#sky i:nth-child(1){background:radial-gradient(70% 46% at 12% 8%,#5b7dffb8,transparent),radial-gradient(74% 44% at 96% 34%,#8a5cff8c,transparent),radial-gradient(90% 50% at 40% 104%,#1fa7d88f,transparent),linear-gradient(165deg,#14247a,#0a1344)}
+#sky i:nth-child(2){background:radial-gradient(70% 42% at 8% 4%,#37b6f55c,transparent),radial-gradient(70% 46% at 104% 42%,#4b5bffb0,transparent),radial-gradient(90% 46% at 30% 106%,#1a9ad666,transparent),linear-gradient(165deg,#0b63d6,#0838ab)}
+#sky i:nth-child(3){background:radial-gradient(74% 44% at 10% 4%,#ffe98fe0,transparent),radial-gradient(74% 48% at 104% 48%,#ff8f5cc4,transparent),radial-gradient(90% 46% at 30% 106%,#ffd24fd0,transparent),linear-gradient(165deg,#ffbe3d,#ff9526)}
+#sky i:nth-child(4){background:radial-gradient(70% 42% at 8% 4%,#f2604f80,transparent),radial-gradient(74% 46% at 104% 44%,#b0187aa0,transparent),radial-gradient(90% 44% at 30% 106%,#e8453f50,transparent),linear-gradient(165deg,#c4162f,#8c092b)}
+body:not([data-k]) #sky i:nth-child(1),body[data-k=""] #sky i:nth-child(1),body[data-k=down] #sky i:nth-child(2),body[data-k=maybe] #sky i:nth-child(3),body[data-k=ready] #sky i:nth-child(4){opacity:1}
+.glass{background:var(--glass);border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--lit),inset 0 -1px 0 #ffffff2e,0 10px 30px var(--shade);-webkit-backdrop-filter:blur(22px) saturate(130%);backdrop-filter:blur(22px) saturate(130%)}
+button,input{font:inherit;color:inherit}button{background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.bar,#own{--glass:linear-gradient(155deg,#ffffff30,#ffffff0a 42%,#ffffff1a),linear-gradient(#00103a52,#00103a52)}body[data-k=ready] :is(.bar,#own){--glass:linear-gradient(155deg,#ffffff2e,#ffffff0a 42%,#ffffff1a),linear-gradient(#3a000e52,#3a000e52)}body[data-k=maybe] :is(.bar,#own){--glass:linear-gradient(155deg,#ffffff80,#ffffff30 42%,#ffffff52)}
+.bar{display:flex;border-radius:26px;padding:5px}.bar button{flex:1;min-height:50px;border-radius:21px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;font-weight:600}
+.bar button:active{background:#ffffff3d}.bar button:disabled{opacity:.42;cursor:default}
+svg.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#snd[aria-pressed=true] .off,#snd[aria-pressed=false] .wave{display:none}
+#hit{flex:1;min-height:0;position:relative;border-radius:40px;touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:transform .12s}#hit:active{transform:scale(.985)}
+#in{position:absolute;inset:0;container-type:size;display:grid;place-items:center}
+#ring,#core{grid-area:1/1;width:min(92cqw,94cqh);height:min(92cqw,94cqh)}#ring{transform:rotate(-90deg);overflow:visible}
+#ring circle{fill:none;stroke-width:4.6}#ring .t{stroke:currentColor;opacity:.2}#left{stroke:currentColor;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;opacity:0;transition:stroke-dashoffset .12s linear}
+#core{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center}
+#num{font:600 34cqmin/.96 ui-rounded,"SF Pro Rounded",-apple-system,"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#txt{font-weight:700;font-size:clamp(21px,7.4cqmin,44px);line-height:1.12;letter-spacing:-.015em;max-width:72cqmin}#sub{font-size:clamp(15px,3.6cqmin,21px);line-height:1.3;max-width:min(62cqmin,30ch);color:var(--soft)}
+#log{display:flex;gap:7px;overflow-x:auto;min-height:32px;align-items:center;font-size:14px;color:var(--soft);scrollbar-width:none}#log::-webkit-scrollbar{display:none}
+#log b{flex:none;padding:5px 12px;border-radius:99px;background:#ffffff1c;border:1px solid #ffffff55;color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+#pick{position:relative}#pick button{font-size:15px;min-height:42px;position:relative}#pick button:active{background:none}#pick button{transition:color .2s}#pick button.on{color:#0b1a55}body[data-k=ready] #pick button.on{color:#7d0826}body[data-k=maybe] #pick button.on{color:#331400}
+#thumb{position:absolute;top:5px;bottom:5px;left:5px;width:calc((100% - 10px)/4);border-radius:21px;background:#ffffffe0;box-shadow:inset 0 1px 0 #fff,0 2px 10px var(--shade);transform:translateX(calc(100%*var(--i,0)));transition:transform .28s cubic-bezier(.3,1.25,.5,1)}
+#own{display:flex;gap:10px;border-radius:26px;padding:10px 14px}#own label{flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:600;font-size:14px;line-height:1.15}
+#own input{width:70px;height:44px;flex:none;text-align:center;font-size:19px;font-weight:600;border-radius:14px;border:1px solid var(--edge);background:#ffffff2e;-moz-appearance:textfield}#own input::-webkit-inner-spin-button{display:none}
+#hint{color:var(--soft);font-size:13px;text-align:center}
+@media(max-height:500px){#hint{display:none}body{gap:7px;padding-block:8px}.bar button{min-height:40px;flex-direction:row;gap:7px}#hit{border-radius:28px}}
+@media(min-width:760px){.bar,#own{width:min(100%,560px);align-self:center}.bar button{cursor:pointer}#log{justify-content:center}}
+@media(prefers-reduced-transparency:reduce){.glass{-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<h1>Break Tap Timer</h1>
+<div id="sky" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="bar glass"><button id="undo" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3"/></svg>Undo tap</button><button id="fresh"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 5h11l-2.5 3.5L17 12H6"/></svg>New round</button><button id="snd" aria-pressed="true"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l5 4V6l-5 4z"/><path class="wave" d="M15.5 9.5a4 4 0 0 1 0 5M18 7a8 8 0 0 1 0 10"/><path class="off" d="m16 10 4 4m0-4-4 4"/></svg><span id="sndtxt">Sound on</span></button></div>
+<button id="hit" class="glass"><span id="in"><svg id="ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="t" cx="50" cy="50" r="46"/><circle id="left" cx="50" cy="50" r="46" pathLength="1"/></svg><span id="core"><span id="num"></span><span id="txt">Tap when they break free</span><span id="sub"></span></span></span></button>
+<div id="log" aria-label="Your taps this round"></div>
+<div class="bar glass" id="pick"><span id="thumb"></span><button data-p="35,40">35–40 s</button><button data-p="35,35">35 s</button><button data-p="40,40">40 s</button><button id="custom" aria-expanded="false">Custom</button></div>
+<div class="glass" id="own" hidden><label for="lo">May be back (s)<input id="lo" type="number" inputmode="numeric" min="4" max="300"></label><label for="hi">Surely back (s)<input id="hi" type="number" inputmode="numeric" min="4" max="300"></label></div>
+<p id="hint"></p>
+<script>
+{
+const $ = id => document.getElementById(id);
+const KEY = 'break-tap-timer', S = { lo: 35, hi: 40, sound: true, taps: [] }; // taps: time of every tap this round, newest last
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+const load = x => { if (!x) return; const n = v => Number.isFinite(v) && v >= 4 && v <= 300; if (n(x.lo) && n(x.hi) && x.hi >= x.lo) { S.lo = x.lo; S.hi = x.hi; } if (typeof x.sound === 'boolean') S.sound = x.sound; if (Array.isArray(x.taps) && Date.now() - x.taps.at(-1) < 6e5) S.taps = x.taps.filter(Number.isFinite); };
+
+/* sound: every beep is booked when you tap, so it stays on time even if the page is slowed down */
+const PAT = { tick: [[990, 0, .06, .12, 'sine']], maybe: [[660, 0, .1], [784, .11, .16]], ready: [[587, 0, .12, .28, 'square'], [880, .13, .12, .28, 'square'], [1175, .26, .3, .28, 'square']] };
+let AC, bus, nodes = [], seen = 0;
+function audio() { AC ??= new AudioContext(); if (!bus) { bus = AC.createGain(); bus.connect(AC.destination); } bus.gain.value = S.sound ? 2 : 0; }
+function tone(f, at, len = .13, vol = .22, type = 'triangle') { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + at; o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(g).connect(bus); o.start(t); o.stop(t + len + .02); return o; }
+const since = () => (Date.now() - S.taps.at(-1)) / 1000;
+function book() {
+  for (const o of nodes) try { o.stop(); } catch {} nodes = []; if (!S.taps.length) return;
+  try { audio(); const u = since(), add = (what, s) => { if (s > u) for (const [f, at, ...x] of PAT[what]) nodes.push(tone(f, s - u + at, ...x)); };
+    for (const s of [3, 2, 1]) add('tick', S.lo - s); if (S.lo < S.hi) add('maybe', S.lo); add('ready', S.hi); } catch {}
+}
+const buzz = p => { try { navigator.vibrate?.(p); } catch {} };
+
+/* screen */
+const put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+function paint() {
+  const on = S.taps.length > 0, u = on ? since() : 0, k = !on ? '' : u < S.lo ? 'down' : u < S.hi ? 'maybe' : 'ready', gap = S.taps.length > 1 ? (S.taps.at(-1) - S.taps.at(-2)) / 1000 : 0;
+  if (document.body.dataset.k !== k) document.body.dataset.k = k;
+  const left = k === 'down' ? 1 - u / S.lo : k === 'maybe' ? (S.hi - u) / (S.hi - S.lo) : 1; $('left').style.opacity = k ? 1 : 0; $('left').style.strokeDashoffset = Math.max(0, Math.min(1, 1 - left));
+  $('num').hidden = !k || k === 'ready'; put($('num'), k === 'down' ? String(Math.ceil(S.lo - u)) : k === 'maybe' ? String(Math.ceil(S.hi - u)) : '');
+  put($('txt'), !k ? 'Tap when they break free' : k === 'down' ? 'Break is down' : k === 'maybe' ? 'Break may be back' : 'Break is back');
+  put($('sub'), !k ? (S.lo < S.hi ? `Beeps at ${S.lo} and ${S.hi} seconds.` : `Beeps at ${S.hi} seconds.`) : k === 'ready' ? 'Tap again when they use it.' : k === 'maybe' ? 'Surely back when this reaches zero.' : gap >= S.lo - 1 && gap < S.hi - 1.5 ? `Last gap ${Math.round(gap)} s: likely the ${S.lo} s cooldown.` : 'Used ' + Math.floor(Math.max(0, u)) + ' s ago.');
+  if (on) { for (const s of new Set([S.lo, S.hi])) if (seen < s && u >= s && u < s + 1) buzz(s === S.hi ? [180, 90, 180] : 120); seen = u; }
+}
+function rows() {
+  $('undo').disabled = !S.taps.length; const L = $('log'); L.replaceChildren(S.taps.length ? 'Taps' : 'Your taps and the gaps between them show here.');
+  S.taps.forEach((t, i) => { const b = document.createElement('b'); b.textContent = i ? `${i + 1}:  +${((t - S.taps[i - 1]) / 1000).toFixed(1)} s` : '1'; L.append(b); }); L.scrollLeft = 1e6;
+  $('sndtxt').textContent = S.sound ? 'Sound on' : 'Sound off'; $('snd').setAttribute('aria-pressed', S.sound); if (bus) bus.gain.value = S.sound ? 2 : 0;
+  let i = 3; document.querySelectorAll('[data-p]').forEach((b, n) => { const m = b.dataset.p === S.lo + ',' + S.hi; if (m) i = n; b.className = m ? 'on' : ''; b.setAttribute('aria-pressed', m); }); $('custom').className = i === 3 ? 'on' : ''; $('pick').style.setProperty('--i', i); $('lo').value = S.lo; $('hi').value = S.hi;
+}
+const update = () => { seen = S.taps.length ? since() : 0; save(); book(); rows(); paint(); };
+
+/* taps */
+function hit() { const now = Date.now(); if (S.taps.length && now - S.taps.at(-1) < 1500) return; S.taps.push(now); if (S.taps.length > 60) S.taps.shift(); buzz(40); update(); try { tone(...PAT.tick[0]); } catch {} }
+$('hit').onpointerdown = e => { if (e.isPrimary && e.button === 0) hit(); };
+$('hit').onclick = e => { if (e.detail === 0) hit(); try { audio(); if (AC.state !== 'running') AC.resume().then(book); } catch {} };
+$('hit').oncontextmenu = e => e.preventDefault();
+$('undo').onclick = () => { S.taps.pop(); update(); };
+$('fresh').onclick = () => { S.taps = []; update(); };
+$('snd').onclick = () => { S.sound = !S.sound; update(); };
+const cool = (lo, hi) => { const c = v => Math.max(4, Math.min(300, Math.round(v) || 35)); S.lo = c(lo); S.hi = Math.max(S.lo, c(hi)); update(); };
+const own = show => { $('own').hidden = !show; $('custom').setAttribute('aria-expanded', show); };
+for (const b of document.querySelectorAll('[data-p]')) b.onclick = () => { own(false); cool(...b.dataset.p.split(',').map(Number)); };
+$('custom').onclick = () => own($('own').hidden);
+$('lo').onchange = () => cool(+$('lo').value, Math.max(+$('lo').value, S.hi)); $('hi').onchange = () => cool(Math.min(S.lo, +$('hi').value || S.lo), +$('hi').value || S.hi);
+
+/* keep the screen awake where the phone allows it */
+async function wake() { let ok = false; try { await navigator.wakeLock.request('screen'); ok = true; } catch {} $('hint').textContent = 'Keep this page open and take the phone off silent.' + (ok ? '' : ' Set Auto-Lock to 5 minutes or longer.'); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { try { AC?.resume().then(book); } catch {} wake(); } });
+
+function start() { try { load(JSON.parse(localStorage.getItem(KEY))); } catch {} update(); wake(); setInterval(paint, 100); }
+start();
+}
+</script></body></html>
